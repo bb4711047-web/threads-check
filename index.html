@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>脆文可信度檢查</title>
+<meta name="description" content="依文獻整理的特徵計算 Threads 優惠貼文的詐騙風險，並可請 AI 判斷作為對照。">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0F6B5C">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<style>
+/* Layout: one phone-width column — input card, then a result card with a score dial and itemised reasons */
+:root{
+  --bg:#F3F4F2; --surface:#FFFFFF; --ink:#16201E; --muted:#5B6764; --line:#DDE2DF;
+  --accent:#0F6B5C; --accent-soft:#E1F0EC;
+  --low:#1F7A4D; --low-bg:#E3F3EA; --mid:#A15C00; --mid-bg:#FBEFD9; --high:#B3261E; --high-bg:#FBE4E2;
+  --mark:#FFE7A3;
+  --sans:'Noto Sans TC',system-ui,-apple-system,'PingFang TC','Microsoft JhengHei',sans-serif;
+  --mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0F1514; --surface:#18201F; --ink:#E6ECEA; --muted:#9AA8A4; --line:#2B3533;
+  --accent:#5CC4AE; --accent-soft:#1B302C;
+  --low:#6FD19D; --low-bg:#183027; --mid:#F0B661; --mid-bg:#33281A; --high:#FF8A80; --high-bg:#3A1E1C;
+  --mark:#5A4A12; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0F1514; --surface:#18201F; --ink:#E6ECEA; --muted:#9AA8A4; --line:#2B3533;
+  --accent:#5CC4AE; --accent-soft:#1B302C;
+  --low:#6FD19D; --low-bg:#183027; --mid:#F0B661; --mid-bg:#33281A; --high:#FF8A80; --high-bg:#3A1E1C;
+  --mark:#5A4A12; color-scheme:dark}
+*{box-sizing:border-box}
+html{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.6;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 40px}
+.wrap{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+header{display:flex;flex-direction:column;gap:4px}
+.eyebrow{font-size:12px;letter-spacing:.08em;color:var(--accent);font-weight:700}
+h1{font-size:24px;font-weight:900;margin:0;text-wrap:balance}
+.sub{color:var(--muted);font-size:13px;margin:0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.step{display:flex;flex-direction:column;gap:6px}
+.step-h{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px}
+.num{width:22px;height:22px;border-radius:50%;background:var(--accent);color:var(--surface);display:grid;place-items:center;font-size:12px;font-family:var(--mono)}
+input[type=url],textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+textarea{min-height:132px;resize:vertical}
+input:focus-visible,textarea:focus-visible,button:focus-visible,label:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.urlinfo{font-size:13px;color:var(--muted);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chip{font-family:var(--mono);font-size:12px;background:var(--accent-soft);color:var(--accent);padding:2px 8px;border-radius:999px}
+.chip.warn{background:var(--mid-bg);color:var(--mid)}
+.preview{border:1px dashed var(--line);border-radius:10px;padding:12px;font-size:13px;color:var(--muted)}
+.preview b{color:var(--ink)}
+.checks{display:flex;flex-direction:column;gap:8px}
+.checks label{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:10px;cursor:pointer}
+.checks input{margin-top:4px;accent-color:var(--accent);width:18px;height:18px;flex:none}
+.checks .pts{margin-left:auto;font-family:var(--mono);color:var(--muted);font-size:12px;white-space:nowrap}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit;font-size:13px;border-radius:999px;padding:7px 14px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--surface);font-weight:700}
+.sample-note{font-size:12px;color:var(--mid);background:var(--mid-bg);border-radius:8px;padding:6px 10px}
+/* result */
+.result{gap:16px}
+.top{display:flex;gap:16px;align-items:center}
+.dial{width:112px;height:112px;flex:none;position:relative}
+.dial svg{width:100%;height:100%;transform:rotate(-90deg)}
+.dial .val{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
+.dial .n{font-family:var(--mono);font-size:32px;font-weight:600;line-height:1}
+.dial .of{font-size:11px;color:var(--muted)}
+.level{display:inline-block;font-weight:900;font-size:18px;padding:4px 12px;border-radius:999px}
+.lv-low{background:var(--low-bg);color:var(--low)} .lv-mid{background:var(--mid-bg);color:var(--mid)} .lv-high{background:var(--high-bg);color:var(--high)}
+.verdict{display:flex;flex-direction:column;gap:6px;min-width:0}
+.verdict p{margin:0;font-size:13px;color:var(--muted)}
+.scale{display:flex;font-size:11px;color:var(--muted);font-family:var(--mono);gap:2px}
+.scale span{flex:1;padding-top:4px;border-top:4px solid}
+.scale .s1{border-color:var(--low)} .scale .s2{border-color:var(--mid)} .scale .s3{border-color:var(--high)}
+.reasons{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.reasons li{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:10px 0;border-top:1px solid var(--line)}
+.reasons li:first-child{border-top:none}
+.reasons .rn{font-weight:500}
+.reasons .rp{font-family:var(--mono);font-weight:600;color:var(--high)}
+.reasons li.off .rn,.reasons li.off .rp{color:var(--muted);font-weight:400}
+.reasons .ev,.reasons .ref{grid-column:1/-1;font-size:12px;color:var(--muted)}
+.reasons .ev mark{background:var(--mark);color:var(--ink);border-radius:3px;padding:0 2px}
+.ref a{color:var(--accent)}
+details summary{cursor:pointer;font-size:13px;color:var(--muted)}
+.foot{font-size:12px;color:var(--muted);text-align:center}
+.hl{white-space:pre-wrap;word-break:break-word;font-size:13px;background:var(--bg);border-radius:10px;padding:10px 12px;margin:0}
+.hl mark{background:var(--mark);color:var(--ink);border-radius:3px}
+@media (prefers-reduced-motion:no-preference){.dial circle.v{transition:stroke-dashoffset .5s ease}}
+.ai-out{display:flex;flex-direction:column;gap:8px;font-size:14px}
+.ai-out .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.ai-out ul{margin:0;padding-left:20px}
+.ai-out .err{color:var(--high)}
+.ai-out .muted{color:var(--muted);font-size:12px}
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.compare div{border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.compare .k{font-size:12px;color:var(--muted)}
+.compare .v{font-family:var(--mono);font-size:20px;font-weight:600}
+.preview a{color:var(--accent);font-weight:700}
+summary{cursor:pointer}
+.settings{font-size:13px}
+.settings .row{display:flex;gap:8px;margin-top:8px}
+.settings input{flex:1;min-width:0;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <span class="eyebrow">THREADS 假優惠碼 · 可信度檢查</span>
+    <h1>脆文可信度檢查</h1>
+    <p class="sub">依文獻整理的 9 項特徵計算風險分，並可請 AI 判斷作為對照。</p>
+  </header>
+
+  <section class="card" aria-labelledby="in-h">
+    <h2 id="in-h" style="position:absolute;left:-9999px">輸入貼文</h2>
+    <div class="btns">
+      <button type="button" id="ex-scam">載入範例：詐騙貼文</button>
+      <button type="button" id="ex-real">載入範例：真實貼文</button>
+      <button type="button" id="clear">清除</button>
+    </div>
+    <div class="sample-note" id="sample-note">目前顯示的是範例貼文（虛構），不是真實資料。</div>
+
+    <div class="step">
+      <div class="step-h"><span class="num">1</span><label for="url">貼上 Threads 分享網址</label></div>
+      <input type="url" id="url" placeholder="https://www.threads.com/@帳號/post/貼文代碼" inputmode="url" autocomplete="off">
+      <div class="urlinfo" id="urlinfo"></div>
+      <div class="preview" id="preview">正式版會在這裡用 Threads 官方嵌入顯示原貼文，方便對照。</div>
+    </div>
+
+    <div class="step">
+      <div class="step-h"><span class="num">2</span><label for="text">貼上貼文文字</label></div>
+      <textarea id="text" placeholder="從 Threads 複製貼文文字貼到這裡"></textarea>
+    </div>
+
+    <div class="step">
+      <div class="step-h"><span class="num">3</span><span>點進帳號查看後勾選</span></div>
+      <div class="checks">
+        <label for="c7"><input type="checkbox" id="c7"><span>帳號名稱像品牌官方，卻沒有藍勾</span><span class="pts">+10</span></label>
+        <label for="c8"><input type="checkbox" id="c8"><span>貼文很少、粉絲很少，或是新帳號</span><span class="pts">+5</span></label>
+        <label for="c9"><input type="checkbox" id="c9"><span>留言被關閉，或有大量內容相同的留言</span><span class="pts">+5</span></label>
+      </div>
+    </div>
+  </section>
+
+  <section class="card result" aria-live="polite" aria-labelledby="out-h">
+    <h2 id="out-h" style="position:absolute;left:-9999px">分析結果</h2>
+    <div class="top">
+      <div class="dial" aria-hidden="true">
+        <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" fill="none" stroke="var(--line)" stroke-width="12"/>
+          <circle class="v" id="arc" cx="60" cy="60" r="50" fill="none" stroke="var(--high)" stroke-width="12" stroke-linecap="round" stroke-dasharray="314.16" stroke-dashoffset="314.16"/></svg>
+        <div class="val"><div><div class="n" id="score">0</div><div class="of">風險分 / 100</div></div></div>
+      </div>
+      <div class="verdict">
+        <span class="level lv-low" id="level">低風險</span>
+        <p id="summary">尚未偵測到詐騙特徵。</p>
+      </div>
+    </div>
+    <div class="scale" aria-hidden="true"><span class="s1">0–29 低</span><span class="s2">30–59 中</span><span class="s3">60+ 高</span></div>
+    <ul class="reasons" id="reasons"></ul>
+    <details>
+      <summary>查看貼文中被標記的文字</summary>
+      <p class="hl" id="hl"></p>
+    </details>
+  </section>
+
+  <section class="card" aria-labelledby="ai-h">
+    <h2 id="ai-h" style="font-size:16px;margin:0">AI 判斷（對照）</h2>
+    <p class="sub" style="margin:0">把貼文文字送給 AI 模型判斷，和上方的規則分數比較。</p>
+    <div class="btns"><button type="button" class="primary" id="ai-btn">請 AI 判斷</button></div>
+    <div class="ai-out" id="ai-out" aria-live="polite"></div>
+  </section>
+
+  <details class="card settings" id="settings">
+    <summary>設定 AI 服務網址</summary>
+    <p style="margin:0">貼上步驟 1 建立的 Cloudflare Worker 網址，只需要設定一次。</p>
+    <div class="row"><input type="url" id="worker" placeholder="https://threads-ai.你的名稱.workers.dev" autocomplete="off"><button type="button" id="save">儲存</button></div>
+    <p class="sub" id="worker-status" style="margin-top:6px"></p>
+  </details>
+
+  <p class="foot">結果僅供參考，不能取代官方查證。可撥打 165 反詐騙專線查詢。</p>
+</div>
+
+<script>
+const REF = {
+  pts:{t:'公視新聞網 2026-11-08',u:'https://news.pts.org.tw/article/834830'},
+  sahoo:{t:'Sahoo et al.，惡意連結偵測綜述',u:'https://arxiv.org/abs/1701.07179'},
+  sw:{t:'Stajano & Wilson 2011',u:'https://www.cl.cam.ac.uk/~fms27/papers/2011-StajanoWil-scam.pdf'},
+  cresci:{t:'Cresci 2020，社群假帳號偵測',u:'https://arxiv.org/abs/2007.03604'}
+};
+const BRANDS = ['蝦皮','shopee','momo','pchome','酷澎','coupang','全聯','7-11','家樂福','好市多','costco','uniqlo','星巴克','麥當勞','ikea','屈臣氏','寶雅','nike','露天'];
+const OFFICIAL = ['shopee.tw','momoshop.com.tw','pchome.com.tw','tw.coupang.com','pxmart.com.tw','carrefour.com.tw','costco.com.tw','uniqlo.com','starbucks.com.tw','mcdonalds.com.tw','ikea.com.tw','watsons.com.tw','poya.com.tw','nike.com','ruten.com.tw','threads.com','threads.net'];
+const SHORT = ['bit.ly','reurl.cc','tinyurl.com','lihi.cc','lihi1.cc','pse.is','ppt.cc','is.gd','goo.gl','t.ly','cutt.ly','shorturl.at'];
+
+const RULES = [
+  {id:1,name:'要求加 LINE、私訊或加入外部群組',pts:20,ref:'pts',note:'假優惠碼常引導加 LINE',
+   re:/加\s*(?:line|賴)|line\s*id|加好友|私訊|小盒子|入群|加入群組|line群|社群連結/gi},
+  {id:2,name:'要求提供手機號碼或驗證碼',pts:20,ref:'pts',note:'手機驗證後帳號遭盜用',
+   re:/驗證碼|認證碼|簡訊碼|otp|手機號碼|手機驗證|電話號碼/gi},
+  {id:3,name:'含短網址或非官方網域',pts:15,ref:'sahoo',note:'惡意連結常用短網址或仿冒網域',link:true},
+  {id:4,name:'限時、限量、催促用語',pts:10,ref:'sw',note:'時間壓力原則（Time）',
+   re:/限時|今天|今日|截止|只剩|倒數|名額|搶購|手刀|最後\s*\d*\s*(?:小時|天|名)|快來/gi},
+  {id:5,name:'優惠過度誘人',pts:10,ref:'sw',note:'需求與貪婪原則（Need and Greed）',
+   re:/免費|0\s*元|[一1]\s*元|[一二三1-3]\s*折|送完為止|大放送|現金回饋\s*\d{3,}|全館\s*\d?\s*折/gi},
+  {id:6,name:'提到知名品牌或電商名稱',pts:5,ref:'sw',note:'服從權威原則（Social Compliance）',brand:true},
+  {id:7,name:'帳號名稱像品牌官方，卻沒有藍勾',pts:10,ref:'cresci',note:'冒名帳號',box:'c7'},
+  {id:8,name:'貼文很少、粉絲很少，或是新帳號',pts:5,ref:'cresci',note:'拋棄式帳號',box:'c8'},
+  {id:9,name:'留言關閉，或大量相同留言',pts:5,ref:'cresci',note:'協同操作的帳號群',box:'c9'}
+];
+
+const $ = id => document.getElementById(id);
+let lastRule=0, lastLevel='低風險';
+const esc = s => s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function parseUrl(u){
+  const m = u.trim().match(/^https?:\/\/(?:www\.)?threads\.(?:com|net)\/(?:@([\w.]+)\/post\/([\w-]+)|t\/([\w-]+))/i);
+  if(!m) return null;
+  return {user:m[1]||null, code:m[2]||m[3]};
+}
+function findLinks(t){
+  const out=[]; const re=/(?:https?:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,})(?:\/[^\s]*)?/gi; let m;
+  while((m=re.exec(t))){ const host=m[1].toLowerCase().replace(/^www\./,'');
+    if(/^\d|\.(?:jpg|png)$/.test(host)) continue;
+    const isShort=SHORT.some(d=>host===d||host.endsWith('.'+d));
+    const isOfficial=OFFICIAL.some(d=>host===d||host.endsWith('.'+d));
+    out.push({text:m[0],host,bad:isShort||!isOfficial,why:isShort?'短網址':(isOfficial?'官方網域':'非官方網域')}); }
+  return out;
+}
+function brandHits(t){ const low=t.toLowerCase(); return BRANDS.filter(b=>low.includes(b)); }
+
+function analyze(){
+  const text=$('text').value, url=$('url').value;
+  // URL info
+  const info=$('urlinfo'), p=parseUrl(url);
+  if(!url.trim()) info.innerHTML='';
+  else if(!p) info.innerHTML='<span class="chip warn">不是 Threads 貼文網址</span>';
+  else {
+    let h = p.user?`<span class="chip">@${esc(p.user)}</span>`:'';
+    h += `<span class="chip">貼文 ${esc(p.code)}</span>`;
+    if(p.user && brandHits(p.user).length) h+='<span class="chip warn">帳號名稱含品牌字樣，請確認有無藍勾</span>';
+    info.innerHTML=h;
+  }
+  $('preview').innerHTML = p ? `<a href="${esc(url.trim())}" target="_blank" rel="noopener">開啟原貼文</a>，對照帳號資料後勾選步驟 3。` : '貼上網址後，可以從這裡開啟原貼文對照。';
+  
+
+  let score=0; const marks=[]; const items=[];
+  for(const r of RULES){
+    let hit=false, ev='';
+    if(r.re){ const ms=[...new Set((text.match(r.re)||[]))]; if(ms.length){hit=true; ev=ms.map(x=>`<mark>${esc(x)}</mark>`).join('、'); marks.push(...ms);} }
+    else if(r.link){ const bad=findLinks(text).filter(l=>l.bad); if(bad.length){hit=true; ev=bad.map(l=>`<mark>${esc(l.host)}</mark>（${l.why}）`).join('、'); marks.push(...bad.map(l=>l.text));} }
+    else if(r.brand){ const b=brandHits(text); if(b.length){hit=true; ev=b.map(x=>`<mark>${esc(x)}</mark>`).join('、'); } }
+    else if(r.box){ hit=$(r.box).checked; ev=hit?'使用者勾選':''; }
+    if(hit) score+=r.pts;
+    items.push({r,hit,ev});
+  }
+  score=Math.min(score,100);
+  items.sort((a,b)=>(b.hit-a.hit)||(b.r.pts-a.r.pts));
+  $('reasons').innerHTML = items.map(({r,hit,ev})=>`<li class="${hit?'':'off'}">
+    <span class="rn">${esc(r.name)}</span><span class="rp">${hit?'+'+r.pts:'0'}</span>
+    ${hit&&ev?`<span class="ev">偵測到：${ev}</span>`:''}
+    ${hit?`<span class="ref">依據：<a href="${REF[r.ref].u}" target="_blank" rel="noopener">${REF[r.ref].t}</a>，${esc(r.note)}</span>`:''}
+  </li>`).join('');
+
+  const lv = score>=60?['high','高風險']:score>=30?['mid','中風險']:['low','低風險'];
+  $('level').className='level lv-'+lv[0]; $('level').textContent=lv[1];
+  const n=items.filter(i=>i.hit).length;
+  $('summary').textContent = !text.trim()&&n===0 ? '貼上貼文文字後會自動分析。' :
+    n===0 ? '9 項特徵都沒有符合。' : `符合 ${n} 項特徵。${lv[0]==='high'?'建議不要點連結、不要加 LINE。':lv[0]==='mid'?'建議到品牌官網或官方帳號確認。':'仍建議以官方管道確認優惠。'}`;
+  $('score').textContent=score; lastRule=score; lastLevel=lv[1];
+  const arc=$('arc'); arc.style.strokeDashoffset = 314.16*(1-score/100);
+  arc.style.stroke = `var(--${lv[0]})`;
+
+  // highlighted text
+  let h=esc(text||'（尚未貼上文字）');
+  [...new Set(marks)].sort((a,b)=>b.length-a.length).forEach(m=>{ const e=esc(m); h=h.split(e).join(`\u0000${e}\u0001`); });
+  $('hl').innerHTML=h.replace(/\u0000/g,'<mark>').replace(/\u0001/g,'</mark>');
+}
+
+const SAMPLES={
+  scam:{url:'https://www.threads.com/@shopee_tw.vip2026/post/DQx8aB3kLmN',
+    text:'【蝦皮年終慶】限時優惠碼大放送🎁\n今天 23:59 截止！全館1折，名額只剩 50 位\n加 LINE ID：@spvip888 領取專屬折扣碼\n領取前需完成手機驗證，請提供簡訊驗證碼確認身分\n👉 https://reurl.cc/8XyZq2',
+    boxes:{c7:true,c8:true,c9:true}},
+  real:{url:'https://www.threads.com/@senhuo.select/post/DQw2pK9rTyU',
+    text:'森活選物 12 月會員日 🎄\n12/12 當天全站滿 $1,200 折 $120，結帳輸入優惠碼 XMAS1212 即可使用。\n活動細則請見官網公告，有問題歡迎在留言區詢問小編。',
+    boxes:{c7:false,c8:false,c9:false}}
+};
+function load(k){ const s=SAMPLES[k]; $('url').value=s.url; $('text').value=s.text; for(const id in s.boxes) $(id).checked=s.boxes[id]; $('sample-note').hidden=false; analyze(); }
+$('ex-scam').onclick=()=>load('scam');
+$('ex-real').onclick=()=>load('real');
+$('clear').onclick=()=>{ $('url').value=''; $('text').value=''; ['c7','c8','c9'].forEach(i=>$(i).checked=false); $('sample-note').hidden=true; analyze(); };
+['url','text'].forEach(id=>$(id).addEventListener('input',()=>{ $('sample-note').hidden=true; analyze(); }));
+['c7','c8','c9'].forEach(id=>$(id).addEventListener('change',analyze));
+load('scam');
+
+// ---- AI 判斷 ----
+function getWorker(){ try{ return localStorage.getItem('workerUrl')||''; }catch(e){ return window._workerUrl||''; } }
+function setWorker(v){ try{ localStorage.setItem('workerUrl',v); }catch(e){ window._workerUrl=v; } }
+function showWorker(){ const w=getWorker(); $('worker').value=w; $('worker-status').textContent = w?'已設定：'+w:'尚未設定，AI 判斷無法使用。'; }
+$('save').onclick=()=>{ const v=$('worker').value.trim().replace(/\/+$/,''); if(v && !/^https:\/\//.test(v)){ $('worker-status').textContent='網址要以 https:// 開頭'; return; } setWorker(v); showWorker(); };
+showWorker();
+if(!getWorker()) $('settings').open=true;
+
+$('ai-btn').onclick=async()=>{
+  const out=$('ai-out'), text=$('text').value.trim(), w=getWorker();
+  if(!w){ out.innerHTML='<span class="err">請先在下方「設定 AI 服務網址」貼上 Worker 網址。</span>'; $('settings').open=true; return; }
+  if(!text){ out.innerHTML='<span class="err">請先貼上貼文文字。</span>'; return; }
+  $('ai-btn').disabled=true; out.innerHTML='<span class="muted">AI 判斷中，約需 3–10 秒…</span>';
+  try{
+    const r=await fetch(w,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text})});
+    const d=await r.json();
+    if(!r.ok||d.error) throw new Error(d.error||('HTTP '+r.status));
+    const lv=d.risk>=60?'high':d.risk>=30?'mid':'low';
+    const agree=(lastRule>=30)===(d.verdict==='詐騙');
+    out.innerHTML=`<div class="row"><span class="level lv-${d.verdict==='詐騙'?'high':'low'}">AI：${esc(d.verdict)}</span><span class="muted">${agree?'與規則判斷一致':'與規則判斷不同'}</span></div>
+      <div class="compare"><div><div class="k">規則風險分</div><div class="v">${lastRule}</div></div><div><div class="k">AI 風險分</div><div class="v">${d.risk}</div></div></div>
+      ${d.reasons.length?'<ul>'+d.reasons.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':''}
+      <span class="muted">模型：${esc(d.model||'')}｜規則分數 30 以上視為詐騙</span>`;
+  }catch(e){
+    out.innerHTML='<span class="err">AI 判斷失敗：'+esc(String(e.message||e))+'</span><span class="muted">請確認網址正確、Worker 已綁定 Workers AI，或今天的免費額度已用完。</span>';
+  }finally{ $('ai-btn').disabled=false; }
+};
+$('text').addEventListener('input',()=>{ $('ai-out').innerHTML=''; });
+
+// ---- PWA ----
+if('serviceWorker' in navigator){ window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{})); }
+</script>
+</body>
+</html>
