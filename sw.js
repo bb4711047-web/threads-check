@@ -1,5 +1,5 @@
 // 離線快取：App 本身可離線開啟；AI 判斷仍需網路
-const CACHE = 'threads-check-v1';
+const CACHE = 'threads-check-v2';
 const FILES = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {

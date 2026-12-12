@@ -96,7 +96,7 @@ details summary{cursor:pointer;font-size:13px;color:var(--muted)}
 .ai-out .err{color:var(--high)}
 .ai-out .muted{color:var(--muted);font-size:12px}
 .compare{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.compare div{border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.compare>div{border:1px solid var(--line);border-radius:10px;padding:8px 10px}
 .compare .k{font-size:12px;color:var(--muted)}
 .compare .v{font-family:var(--mono);font-size:20px;font-weight:600}
 .preview a{color:var(--accent);font-weight:700}
@@ -109,7 +109,7 @@ summary{cursor:pointer}
 <body>
 <div class="wrap">
   <header>
-    <span class="eyebrow">THREADS 假優惠碼 · 可信度檢查</span>
+    <span class="eyebrow">THREADS 詐騙貼文 · 可信度檢查</span>
     <h1>脆文可信度檢查</h1>
     <p class="sub">依文獻整理的 9 項特徵計算風險分，並可請 AI 判斷作為對照。</p>
   </header>
@@ -138,7 +138,7 @@ summary{cursor:pointer}
     <div class="step">
       <div class="step-h"><span class="num">3</span><span>點進帳號查看後勾選</span></div>
       <div class="checks">
-        <label for="c7"><input type="checkbox" id="c7"><span>帳號名稱像品牌官方，卻沒有藍勾</span><span class="pts">+10</span></label>
+        <label for="c7"><input type="checkbox" id="c7"><span>帳號名稱像官方、品牌或名人，卻沒有藍勾</span><span class="pts">+10</span></label>
         <label for="c8"><input type="checkbox" id="c8"><span>貼文很少、粉絲很少，或是新帳號</span><span class="pts">+5</span></label>
         <label for="c9"><input type="checkbox" id="c9"><span>留言被關閉，或有大量內容相同的留言</span><span class="pts">+5</span></label>
       </div>
@@ -188,24 +188,25 @@ const REF = {
   pts:{t:'公視新聞網 2026-11-08',u:'https://news.pts.org.tw/article/834830'},
   sahoo:{t:'Sahoo et al.，惡意連結偵測綜述',u:'https://arxiv.org/abs/1701.07179'},
   sw:{t:'Stajano & Wilson 2011',u:'https://www.cl.cam.ac.uk/~fms27/papers/2011-StajanoWil-scam.pdf'},
-  cresci:{t:'Cresci 2020，社群假帳號偵測',u:'https://arxiv.org/abs/2007.03604'}
+  cresci:{t:'Cresci 2020，社群假帳號偵測',u:'https://arxiv.org/abs/2007.03604'},
+  ey:{t:'行政院打擊詐欺指揮中心',u:'https://www.ey.gov.tw/Page/9277F759E41CCD91/60c34c3b-ab49-4593-87da-75c4e707dbc4'}
 };
-const BRANDS = ['蝦皮','shopee','momo','pchome','酷澎','coupang','全聯','7-11','家樂福','好市多','costco','uniqlo','星巴克','麥當勞','ikea','屈臣氏','寶雅','nike','露天'];
+const BRANDS = ['賣貨便','全家','fun心取','大同','中華郵政','黑貓','台積電','165','蝦皮','shopee','momo','pchome','酷澎','coupang','全聯','7-11','家樂福','好市多','costco','uniqlo','星巴克','麥當勞','ikea','屈臣氏','寶雅','nike','露天'];
 const OFFICIAL = ['shopee.tw','momoshop.com.tw','pchome.com.tw','tw.coupang.com','pxmart.com.tw','carrefour.com.tw','costco.com.tw','uniqlo.com','starbucks.com.tw','mcdonalds.com.tw','ikea.com.tw','watsons.com.tw','poya.com.tw','nike.com','ruten.com.tw','threads.com','threads.net'];
 const SHORT = ['bit.ly','reurl.cc','tinyurl.com','lihi.cc','lihi1.cc','pse.is','ppt.cc','is.gd','goo.gl','t.ly','cutt.ly','shorturl.at'];
 
 const RULES = [
-  {id:1,name:'要求加 LINE、私訊或加入外部群組',pts:20,ref:'pts',note:'假優惠碼常引導加 LINE',
-   re:/加\s*(?:line|賴)|line\s*id|加好友|私訊|小盒子|入群|加入群組|line群|社群連結/gi},
-  {id:2,name:'要求提供手機號碼或驗證碼',pts:20,ref:'pts',note:'手機驗證後帳號遭盜用',
-   re:/驗證碼|認證碼|簡訊碼|otp|手機號碼|手機驗證|電話號碼/gi},
+  {id:1,name:'要求加 LINE、私訊或轉到其他平台',pts:20,ref:'ey',note:'詐團先要求私訊或加 LINE 再行騙',
+   re:/加\s*(?:line|賴)|line\s*id|加好友|私訊|私聊|小盒子|入群|加入群組|line群|社群連結|telegram|飛機群|messenger|聊聊|助理|小幫手/gi},
+  {id:2,name:'要求驗證碼、個資或金流操作',pts:20,ref:'ey',note:'「實名認證」「金流認證」、驗證碼都是詐騙話術',
+   re:/驗證碼|認證碼|簡訊碼|otp|手機號碼|手機驗證|電話號碼|實名認證|實名制|金流|認證失敗|轉帳|匯款|付款碼|無卡提款|網銀|信用卡|身分證|個資|帳號密碼|保證金|入金|出金/gi},
   {id:3,name:'含短網址或非官方網域',pts:15,ref:'sahoo',note:'惡意連結常用短網址或仿冒網域',link:true},
   {id:4,name:'限時、限量、催促用語',pts:10,ref:'sw',note:'時間壓力原則（Time）',
    re:/限時|今天|今日|截止|只剩|倒數|名額|搶購|手刀|最後\s*\d*\s*(?:小時|天|名)|快來/gi},
-  {id:5,name:'優惠過度誘人',pts:10,ref:'sw',note:'需求與貪婪原則（Need and Greed）',
-   re:/免費|0\s*元|[一1]\s*元|[一二三1-3]\s*折|送完為止|大放送|現金回饋\s*\d{3,}|全館\s*\d?\s*折/gi},
-  {id:6,name:'提到知名品牌或電商名稱',pts:5,ref:'sw',note:'服從權威原則（Social Compliance）',brand:true},
-  {id:7,name:'帳號名稱像品牌官方，卻沒有藍勾',pts:10,ref:'cresci',note:'冒名帳號',box:'c7'},
+  {id:5,name:'好處過度誘人（免費、超低價、高獲利、高薪）',pts:10,ref:'sw',note:'需求與貪婪原則（Need and Greed）',
+   re:/免費|0\s*元|[一1]\s*元|[一二三1-3]\s*折|送完為止|大放送|現金回饋\s*\d{3,}|全館\s*\d?\s*折|出清|跳樓價|免費送|結緣|運費自付|穩賺|保證獲利|獲利|報酬|翻倍|日賺|月入|高薪|輕鬆賺|在家(?:工作|賺)|刷單|飆股|報明牌/gi},
+  {id:6,name:'提到知名品牌、平台或機構名稱',pts:5,ref:'sw',note:'服從權威原則（Social Compliance）',brand:true},
+  {id:7,name:'帳號名稱像官方、品牌或名人，卻沒有藍勾',pts:10,ref:'cresci',note:'冒名帳號',box:'c7'},
   {id:8,name:'貼文很少、粉絲很少，或是新帳號',pts:5,ref:'cresci',note:'拋棄式帳號',box:'c8'},
   {id:9,name:'留言關閉，或大量相同留言',pts:5,ref:'cresci',note:'協同操作的帳號群',box:'c9'}
 ];
