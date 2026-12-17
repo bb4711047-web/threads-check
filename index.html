@@ -111,7 +111,7 @@ summary{cursor:pointer}
   <header>
     <span class="eyebrow">THREADS 詐騙貼文 · 可信度檢查</span>
     <h1>脆文可信度檢查</h1>
-    <p class="sub">依文獻整理的 9 項特徵計算風險分，並可請 AI 判斷作為對照。</p>
+    <p class="sub">依文獻整理的 11 項特徵計算風險分，並可請 AI 判斷作為對照。</p>
   </header>
 
   <section class="card" aria-labelledby="in-h">
@@ -189,23 +189,31 @@ const REF = {
   sahoo:{t:'Sahoo et al.，惡意連結偵測綜述',u:'https://arxiv.org/abs/1701.07179'},
   sw:{t:'Stajano & Wilson 2011',u:'https://www.cl.cam.ac.uk/~fms27/papers/2011-StajanoWil-scam.pdf'},
   cresci:{t:'Cresci 2020，社群假帳號偵測',u:'https://arxiv.org/abs/2007.03604'},
-  ey:{t:'行政院打擊詐欺指揮中心',u:'https://www.ey.gov.tw/Page/9277F759E41CCD91/60c34c3b-ab49-4593-87da-75c4e707dbc4'}
+  ey:{t:'行政院打擊詐欺指揮中心',u:'https://www.ey.gov.tw/Page/9277F759E41CCD91/60c34c3b-ab49-4593-87da-75c4e707dbc4'},
+  ye:{t:'葉碧翠等 2026',u:'https://www.cprc.moj.gov.tw/1563/1590/1591/46407/post'},
+  lai:{t:'賴擁連等 2023',u:'https://www.cprc.moj.gov.tw/1563/1595/1601/1607/41053/'},
+  hsu:{t:'許華孚、黃光甫 2026',u:'https://www.cprc.moj.gov.tw/1563/1590/1591/46407/post'},
+  hsieh:{t:'謝偉姝（政大碩論）',u:'https://thesis.lib.nccu.edu.tw/thesis/detail/34d34961a7cc3d6c7f163941b9921886/?seq=7'}
 };
-const BRANDS = ['賣貨便','全家','fun心取','大同','中華郵政','黑貓','台積電','165','蝦皮','shopee','momo','pchome','酷澎','coupang','全聯','7-11','家樂福','好市多','costco','uniqlo','星巴克','麥當勞','ikea','屈臣氏','寶雅','nike','露天'];
+const BRANDS = ['張忠謀','黃仁勳','輝達','nvidia','賣貨便','全家','fun心取','大同','中華郵政','黑貓','台積電','165','蝦皮','shopee','momo','pchome','酷澎','coupang','全聯','7-11','家樂福','好市多','costco','uniqlo','星巴克','麥當勞','ikea','屈臣氏','寶雅','nike','露天'];
 const OFFICIAL = ['shopee.tw','momoshop.com.tw','pchome.com.tw','tw.coupang.com','pxmart.com.tw','carrefour.com.tw','costco.com.tw','uniqlo.com','starbucks.com.tw','mcdonalds.com.tw','ikea.com.tw','watsons.com.tw','poya.com.tw','nike.com','ruten.com.tw','threads.com','threads.net'];
 const SHORT = ['bit.ly','reurl.cc','tinyurl.com','lihi.cc','lihi1.cc','pse.is','ppt.cc','is.gd','goo.gl','t.ly','cutt.ly','shorturl.at'];
 
 const RULES = [
-  {id:1,name:'要求加 LINE、私訊或轉到其他平台',pts:20,ref:'ey',note:'詐團先要求私訊或加 LINE 再行騙',
-   re:/加\s*(?:line|賴)|line\s*id|加好友|私訊|私聊|小盒子|入群|加入群組|line群|社群連結|telegram|飛機群|messenger|聊聊|助理|小幫手/gi},
-  {id:2,name:'要求驗證碼、個資或金流操作',pts:20,ref:'ey',note:'「實名認證」「金流認證」、驗證碼都是詐騙話術',
-   re:/驗證碼|認證碼|簡訊碼|otp|手機號碼|手機驗證|電話號碼|實名認證|實名制|金流|認證失敗|轉帳|匯款|付款碼|無卡提款|網銀|信用卡|身分證|個資|帳號密碼|保證金|入金|出金/gi},
+  {id:1,name:'要求加 LINE、私訊或轉到其他平台',pts:20,ref:['ey','hsieh'],note:'詐團先引導私訊、加 LINE 或加入社團再行騙',
+   re:/加\s*(?:我\s*)?(?:line|賴)|line\s*id|加好友|私訊|私聊|小盒子|入群|加入群組|line群|社群連結|telegram|飛機群|messenger|聊聊|助理|小幫手|加入社團|社團/gi},
+  {id:2,name:'要求驗證碼、個資或先付款',pts:20,ref:['ey','lai'],note:'「實名認證」「金流認證」、驗證碼、先付訂金都是詐騙話術',
+   re:/驗證碼|認證碼|簡訊碼|otp|手機號碼|手機驗證|電話號碼|實名認證|實名制|金流|認證失敗|轉帳|匯款|付款碼|無卡提款|網銀|信用卡|身分證|個資|帳號密碼|保證金|入金|出金|訂金|先付|預付/gi},
   {id:3,name:'含短網址或非官方網域',pts:15,ref:'sahoo',note:'惡意連結常用短網址或仿冒網域',link:true},
-  {id:4,name:'限時、限量、催促用語',pts:10,ref:'sw',note:'時間壓力原則（Time）',
+  {id:4,name:'限時、限量、催促用語',pts:10,ref:['sw','ye'],note:'時間壓力原則；「衝動性」是網路詐欺被害的穩定預測因子',
    re:/限時|今天|今日|截止|只剩|倒數|名額|搶購|手刀|最後\s*\d*\s*(?:小時|天|名)|快來/gi},
-  {id:5,name:'好處過度誘人（免費、超低價、高獲利、高薪）',pts:10,ref:'sw',note:'需求與貪婪原則（Need and Greed）',
-   re:/免費|0\s*元|[一1]\s*元|[一二三1-3]\s*折|送完為止|大放送|現金回饋\s*\d{3,}|全館\s*\d?\s*折|出清|跳樓價|免費送|結緣|運費自付|穩賺|保證獲利|獲利|報酬|翻倍|日賺|月入|高薪|輕鬆賺|在家(?:工作|賺)|刷單|飆股|報明牌/gi},
-  {id:6,name:'提到知名品牌、平台或機構名稱',pts:5,ref:'sw',note:'服從權威原則（Social Compliance）',brand:true},
+  {id:5,name:'好處過度誘人（免費、超低價、高獲利、高薪）',pts:10,ref:['sw','ye','lai'],note:'需求與貪婪原則；「誘因吸引」是最強的被害預測因子',
+   re:/免費|0\s*元|[一1]\s*元|[一二三1-3]\s*折|送完為止|大放送|現金回饋\s*\d{3,}|全館\s*\d?\s*折|出清|跳樓價|免費送|結緣|運費自付|穩賺|保證獲利|獲利|報酬|翻倍|日賺|月入|高薪|輕鬆賺|在家(?:工作|賺)|刷單|飆股|報明牌|老師帶|課程|翻身|不收費|不收任何費用|財務自由/gi},
+  {id:6,name:'提到知名品牌、平台、機構或名人',pts:5,ref:['sw','hsieh'],note:'服從權威原則；詐騙貼文常借用名人與知名企業建立信任',brand:true},
+  {id:10,name:'交友搭訕或邀陌生人聊天',pts:10,ref:['lai','ye'],note:'「與陌生人聊天」與被害的關聯最強',
+   re:/交個朋友|交朋友|認識一下|想認識|單身|寂寞|陪聊|找人聊|聊聊天|有緣/gi},
+  {id:11,name:'招募工作，或收購、租借帳戶',pts:15,ref:['hsu'],note:'「招募」是詐騙集團運作的核心事件，帳戶收購用來洗錢',
+   re:/徵人|徵才|招募|兼職|打工|日領|日結|免經驗|輕鬆工作|收購帳戶|租借帳戶|出租帳戶|收簿|代收|代領|人頭|存摺|提款卡/gi},
   {id:7,name:'帳號名稱像官方、品牌或名人，卻沒有藍勾',pts:10,ref:'cresci',note:'冒名帳號',box:'c7'},
   {id:8,name:'貼文很少、粉絲很少，或是新帳號',pts:5,ref:'cresci',note:'拋棄式帳號',box:'c8'},
   {id:9,name:'留言關閉，或大量相同留言',pts:5,ref:'cresci',note:'協同操作的帳號群',box:'c9'}
@@ -261,14 +269,14 @@ function analyze(){
   $('reasons').innerHTML = items.map(({r,hit,ev})=>`<li class="${hit?'':'off'}">
     <span class="rn">${esc(r.name)}</span><span class="rp">${hit?'+'+r.pts:'0'}</span>
     ${hit&&ev?`<span class="ev">偵測到：${ev}</span>`:''}
-    ${hit?`<span class="ref">依據：<a href="${REF[r.ref].u}" target="_blank" rel="noopener">${REF[r.ref].t}</a>，${esc(r.note)}</span>`:''}
+    ${hit?`<span class="ref">依據：${[].concat(r.ref).map(k=>`<a href="${REF[k].u}" target="_blank" rel="noopener">${REF[k].t}</a>`).join('、')}；${esc(r.note)}</span>`:''}
   </li>`).join('');
 
   const lv = score>=60?['high','高風險']:score>=30?['mid','中風險']:['low','低風險'];
   $('level').className='level lv-'+lv[0]; $('level').textContent=lv[1];
   const n=items.filter(i=>i.hit).length;
   $('summary').textContent = !text.trim()&&n===0 ? '貼上貼文文字後會自動分析。' :
-    n===0 ? '9 項特徵都沒有符合。' : `符合 ${n} 項特徵。${lv[0]==='high'?'建議不要點連結、不要加 LINE。':lv[0]==='mid'?'建議到品牌官網或官方帳號確認。':'仍建議以官方管道確認優惠。'}`;
+    n===0 ? '11 項特徵都沒有符合。' : `符合 ${n} 項特徵。${lv[0]==='high'?'建議不要點連結、不要加 LINE。':lv[0]==='mid'?'建議到品牌官網或官方帳號確認。':'仍建議以官方管道確認優惠。'}`;
   $('score').textContent=score; lastRule=score; lastLevel=lv[1];
   const arc=$('arc'); arc.style.strokeDashoffset = 314.16*(1-score/100);
   arc.style.stroke = `var(--${lv[0]})`;
